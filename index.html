@@ -128,7 +128,8 @@
       .modal p.love-text,
       .modal p.xmas-text,
       .quiz-feedback,
-      .bday-card {
+      .bday-card,
+      .countdown-box {
         box-shadow: none !important;
       }
       .modal-backdrop {
@@ -158,7 +159,7 @@
       position: relative;
       border: 2px solid transparent;
       user-select: none;
-      padding: 0.35rem;
+      padding: 0.35rem 0.25rem;
       contain: content;
     }
 
@@ -194,18 +195,34 @@
 
     .day-number {
       font-family: 'Playfair Display', serif;
-      font-size: clamp(1.55rem, 4.5vw, 2.15rem);
+      font-size: clamp(1.45rem, 4.2vw, 2.05rem);
       font-weight: 700;
       line-height: 1;
     }
 
     .day-label {
-      font-size: clamp(0.65rem, 2vw, 0.75rem);
+      font-size: clamp(0.62rem, 1.9vw, 0.74rem);
       text-transform: uppercase;
       letter-spacing: 0.5px;
-      margin-top: 0.35rem;
+      margin-top: 0.3rem;
       opacity: 0.92;
       white-space: nowrap;
+    }
+
+    .card-countdown {
+      margin-top: 0.28rem;
+      padding: 0.14rem 0.32rem;
+      border-radius: 6px;
+      background: rgba(24, 3, 6, 0.45);
+      color: #fde68a;
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(0.56rem, 1.75vw, 0.68rem);
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .modal-backdrop {
@@ -281,6 +298,35 @@
       margin-bottom: 1.1rem;
       white-space: pre-line;
       word-break: break-word;
+    }
+
+    .countdown-box {
+      background: linear-gradient(180deg, #fff8eb 0%, #f5e6cc 100%);
+      border: 2px solid var(--gold);
+      border-radius: 14px;
+      padding: 0.8rem 0.7rem;
+      margin-bottom: 1rem;
+      box-shadow: 0 4px 12px rgba(158, 110, 25, 0.14);
+      contain: content;
+    }
+
+    .countdown-label {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #9e6e19;
+      margin-bottom: 0.35rem;
+    }
+
+    .countdown-timer {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(1.15rem, 4.5vw, 1.45rem);
+      font-weight: 700;
+      color: var(--burgundy-dark);
+      letter-spacing: 0.4px;
     }
 
     .bday-card {
@@ -666,6 +712,10 @@
     <div class="modal">
       <span class="modal-badge" id="modalDay">Día 1</span>
       <h2 id="modalTitle">Título</h2>
+      <div class="countdown-box" id="modalCountdownBox" style="display:none;">
+        <span class="countdown-label">⏳ Se desbloquea en:</span>
+        <div class="countdown-timer" id="modalCountdownTimer">00d 00h 00m 00s</div>
+      </div>
       <div class="bday-card" id="modalBdayCard" style="display:none;">
         <div class="bday-bunting">
           <span>🎈</span>
@@ -954,7 +1004,6 @@
         texto: "No hace falta una fecha especial para quererte tanto, pero diciembre es una excusa perfecta para decírtelo más.",
         imagen: "",
         audio: "",
-        audioTitulo: "",
         linkTexto: "",
         linkUrl: ""
       },
@@ -972,7 +1021,6 @@
         texto: "Mañana es 24, pero hoy ya quiero agradecerte por cada momento que hemos construido.",
         imagen: "",
         audio: "",
-        audioTitulo: "",
         linkTexto: "",
         linkUrl: ""
       },
@@ -981,7 +1029,6 @@
         texto: "Llegamos al día 24, pero mi regalo favorito sigue siendo tenerte conmigo. ¡Te quiero muchísimo!",
         imagen: "",
         audio: "",
-        audioTitulo: "",
         linkTexto: "",
         linkUrl: ""
       }
@@ -991,6 +1038,8 @@
     const modalBackdrop = document.getElementById('modalBackdrop');
     const modalDayEl = document.getElementById('modalDay');
     const modalTitleEl = document.getElementById('modalTitle');
+    const countdownBoxEl = document.getElementById('modalCountdownBox');
+    const countdownTimerEl = document.getElementById('modalCountdownTimer');
     const bdayCardEl = document.getElementById('modalBdayCard');
     const bdayCandleEl = document.getElementById('modalBdayCandle');
     const modalTextEl = document.getElementById('modalText');
@@ -1005,11 +1054,81 @@
     const openedDaysSet = new Set(JSON.parse(localStorage.getItem('adviento_abiertos') || '[]'));
 
     let quizAdvanceTimer = null;
+    let tickerInterval = null;
+    let activeLockedModalDay = null;
+    let lockedCountdownEls = new Map();
 
     function clearQuizTimer() {
       if (quizAdvanceTimer) {
         clearTimeout(quizAdvanceTimer);
         quizAdvanceTimer = null;
+      }
+    }
+
+    function hideModalCountdown() {
+      activeLockedModalDay = null;
+      countdownBoxEl.style.display = 'none';
+    }
+
+    function formatRemaining(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const days = Math.floor(totalSec / 86400);
+      const hours = Math.floor((totalSec % 86400) / 3600);
+      const mins = Math.floor((totalSec % 3600) / 60);
+      const secs = totalSec % 60;
+      const pad = (n) => String(n).padStart(2, '0');
+
+      if (days > 0) {
+        return `${days}d ${pad(hours)}h ${pad(mins)}m ${pad(secs)}s`;
+      }
+      return `${pad(hours)}h ${pad(mins)}m ${pad(secs)}s`;
+    }
+
+    function getTargetDateForDay(day, now) {
+      const year = now.getMonth() === 11 ? now.getFullYear() : (now.getMonth() < 11 ? now.getFullYear() : now.getFullYear() + 1);
+      return new Date(year, 11, day, 0, 0, 0, 0);
+    }
+
+    function updateAllCountdowns() {
+      if (MODO_PRUEBA) return;
+      const now = new Date();
+      let anyJustUnlocked = false;
+
+      lockedCountdownEls.forEach((el, day) => {
+        if (isDayUnlocked(day)) {
+          anyJustUnlocked = true;
+          return;
+        }
+        const diff = getTargetDateForDay(day, now) - now;
+        el.textContent = formatRemaining(diff);
+      });
+
+      if (activeLockedModalDay !== null) {
+        if (isDayUnlocked(activeLockedModalDay)) {
+          const unlockedDay = activeLockedModalDay;
+          hideModalCountdown();
+          renderCalendar();
+          handleCardClick(unlockedDay);
+          return;
+        }
+        const diff = getTargetDateForDay(activeLockedModalDay, now) - now;
+        countdownTimerEl.textContent = formatRemaining(diff);
+      }
+
+      if (anyJustUnlocked) {
+        renderCalendar();
+      }
+    }
+
+    function ensureTickerRunning() {
+      if (MODO_PRUEBA) return;
+      const hasLocked = lockedCountdownEls.size > 0 || activeLockedModalDay !== null;
+      if (hasLocked && !tickerInterval) {
+        updateAllCountdowns();
+        tickerInterval = setInterval(updateAllCountdowns, 1000);
+      } else if (!hasLocked && tickerInterval) {
+        clearInterval(tickerInterval);
+        tickerInterval = null;
       }
     }
 
@@ -1133,24 +1252,47 @@
 
     function renderCalendar() {
       const fragment = document.createDocumentFragment();
+      const nextLockedMap = new Map();
+      const now = new Date();
+
       for (let day = 1; day <= 24; day++) {
         const card = document.createElement('div');
         const unlocked = isDayUnlocked(day);
         const isOpened = openedDaysSet.has(day);
 
         card.className = `day-card ${unlocked ? (isOpened ? 'opened' : 'unlocked') : 'locked'}`;
-        card.innerHTML = `
-          <span class="day-number">${day}</span>
-          <span class="day-label">${unlocked ? (isOpened ? 'Abierto ✓' : 'Abrir') : '🔒 Dic ' + day}</span>
-        `;
 
-        card.onclick = () => handleCardClick(day, unlocked);
+        const numEl = document.createElement('span');
+        numEl.className = 'day-number';
+        numEl.textContent = String(day);
+
+        const lblEl = document.createElement('span');
+        lblEl.className = 'day-label';
+        lblEl.textContent = unlocked ? (isOpened ? 'Abierto ✓' : 'Abrir') : `🔒 Dic ${day}`;
+
+        card.appendChild(numEl);
+        card.appendChild(lblEl);
+
+        if (!unlocked) {
+          const cdEl = document.createElement('span');
+          cdEl.className = 'card-countdown';
+          cdEl.textContent = formatRemaining(getTargetDateForDay(day, now) - now);
+          card.appendChild(cdEl);
+          nextLockedMap.set(day, cdEl);
+        }
+
+        card.onclick = () => handleCardClick(day);
         fragment.appendChild(card);
       }
+
+      lockedCountdownEls = nextLockedMap;
       grid.replaceChildren(fragment);
+      ensureTickerRunning();
     }
 
-    function handleCardClick(day, unlocked) {
+    function handleCardClick(day) {
+      const unlocked = isDayUnlocked(day);
+      hideModalCountdown();
       pauseAudioOnly();
       renderQuizQuestions(null);
 
@@ -1162,6 +1304,11 @@
         imgEl.style.display = 'none';
         linkEl.style.display = 'none';
         closeBtn.textContent = "Está bien, esperaré 💕";
+        activeLockedModalDay = day;
+        countdownBoxEl.style.display = 'block';
+        const now = new Date();
+        countdownTimerEl.textContent = formatRemaining(getTargetDateForDay(day, now) - now);
+        ensureTickerRunning();
         modalBackdrop.classList.add('active');
         return;
       }
@@ -1228,6 +1375,8 @@
     }
 
     function closeModal() {
+      hideModalCountdown();
+      ensureTickerRunning();
       clearQuizTimer();
       hideQuizFeedback();
       pauseAudioOnly();
