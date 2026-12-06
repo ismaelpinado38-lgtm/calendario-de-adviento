@@ -127,6 +127,7 @@
       .modal p.candy-text,
       .modal p.love-text,
       .modal p.xmas-text,
+      .modal p.tumbado-text,
       .quiz-feedback,
       .bday-card,
       .countdown-box {
@@ -558,6 +559,36 @@
       font-weight: 700;
     }
 
+    .modal h2.tumbado-title {
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      font-size: clamp(1.5rem, 5.3vw, 2rem);
+      font-weight: 700;
+      color: #f5e4b8;
+      background: linear-gradient(135deg, #2b1810 0%, #58151d 100%);
+      border: 2px solid #e0b258;
+      border-bottom: 3px dashed #e0b258;
+      border-radius: 14px;
+      padding: 0.65rem 0.85rem;
+    }
+
+    .modal p.tumbado-text {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 700;
+      font-size: clamp(0.98rem, 3vw, 1.06rem);
+      line-height: 1.78;
+      color: #261610;
+      background: linear-gradient(180deg, #fff9ec 0%, #f3efe4 100%);
+      border: 2px dashed #b45309;
+      border-left: 6px solid #15803d;
+      box-shadow: 0 4px 12px rgba(43, 24, 16, 0.15);
+    }
+
+    .tumbado-highlight {
+      color: #2b1810;
+      font-weight: 700;
+    }
+
     .modal p a.spotify-inline {
       display: inline-block;
       color: #15803d;
@@ -818,10 +849,12 @@
         linkUrl: ""
       },
       6: {
-        titulo: "Vale por un masaje sin quejas 💆‍♀️",
-        texto: "Tienes un masaje de 20 minutos garantizado cuando tú quieras. Sin excusas y con toda la buena onda.",
+        titulo: "🎸 Otra cancioncita tocada por mí para ti ✨",
+        texto: "amorshito te amo musho mushito shi? todo lo que toco es para ti, mua, siempre seras mi \"amor eterno\"",
+        estiloTumbado: true,
         imagen: "",
-        audio: "",
+        audio: "https://res.cloudinary.com/oscxjnrf/video/upload/v1796520363/cancion_dia6.mp3",
+        audioTitulo: "🎶 Canción tocada para ti",
         linkTexto: "",
         linkUrl: ""
       },
@@ -844,7 +877,7 @@
                "• Noches De Desvelo - Natanael Cano<br><a class='spotify-inline' href='https://open.spotify.com/intl-es/track/7aYP7DH23pb0cAZBQQK6uz?si=e2550fa056f14c44' target='_blank' rel='noopener noreferrer'>Escuchar en Spotify ↗</a><br>" +
                "• Mar Azul - Natanael Cano<br><a class='spotify-inline' href='https://open.spotify.com/intl-es/track/16x23W9udcF7iPcNfU4k28?si=dc49513287e94225' target='_blank' rel='noopener noreferrer'>Escuchar en Spotify ↗</a>",
         esHtml: true,
-        estiloAmor: true,
+        estiloTumbado: true,
         imagen: "",
         audio: "",
         audioTitulo: "",
@@ -995,7 +1028,6 @@
         texto: "Ya falta muy poco para Nochebuena y me hace muchísima ilusión vivir estas fechas contigo.",
         imagen: "",
         audio: "",
-        audioTitulo: "",
         linkTexto: "",
         linkUrl: ""
       },
@@ -1012,7 +1044,6 @@
         texto: "Solo quedan un par de días para el 24. Gracias por hacer este mes inolvidable.",
         imagen: "",
         audio: "",
-        audioTitulo: "",
         linkTexto: "",
         linkUrl: ""
       },
@@ -1166,6 +1197,7 @@
       const isCandy = Boolean(data && data.estiloDulce);
       const isLove = Boolean(data && data.estiloAmor);
       const isXmas = Boolean(data && data.estiloNavidad);
+      const isTumbado = Boolean(data && data.estiloTumbado);
 
       modalTitleEl.classList.toggle('candy-title', isCandy);
       modalTextEl.classList.toggle('candy-text', isCandy);
@@ -1173,10 +1205,12 @@
       modalTextEl.classList.toggle('love-text', isLove);
       modalTitleEl.classList.toggle('xmas-title', isXmas);
       modalTextEl.classList.toggle('xmas-text', isXmas);
+      modalTitleEl.classList.toggle('tumbado-title', isTumbado);
+      modalTextEl.classList.toggle('tumbado-text', isTumbado);
 
       const highlightClass = isCandy
         ? 'candy-highlight'
-        : (isLove ? 'love-highlight' : (isXmas ? 'xmas-highlight' : ''));
+        : (isLove ? 'love-highlight' : (isXmas ? 'xmas-highlight' : (isTumbado ? 'tumbado-highlight' : '')));
 
       if (data && data.esHtml) {
         const span = document.createElement('span');
@@ -1186,7 +1220,7 @@
         return;
       }
 
-      if (isCandy || isLove || isXmas) {
+      if (isCandy || isLove || isXmas || isTumbado) {
         const span = document.createElement('span');
         span.className = highlightClass;
         span.textContent = text;
